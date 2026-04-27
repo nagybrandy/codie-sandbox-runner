@@ -43,7 +43,7 @@ curl -sS http://127.0.0.1:8080/v1/run \
 
 | Változó | Kötelező | Leírás |
 |--------|----------|--------|
-| `SANDBOX_API_KEY` | igen | Minden `/v1/*` híváshoz `Authorization: Bearer …` vagy `X-Sandbox-Key` |
+| `SANDBOX_API_KEY` | erősen ajánlott | Minden védett útvonalhoz (`/v1/*`, `/api/v2/piston/*`): `Authorization: Bearer …` vagy `X-Sandbox-Key` |
 | `PISTON_URL` | nem | Belső Piston API, alapértelmezés: `http://piston:2000` |
 | `PORT` | nem | Gateway port konténerben, alapértelmezés: `8080` |
 | `RUN_TIMEOUT_MS` | nem | Piston `run_timeout`, alapértelmezés: `10000` |
@@ -66,10 +66,15 @@ PISTON_API_URL=https://sandbox.example.com/api/v2/piston
 
 A kérés így a `POST …/api/v2/piston/execute` és `GET …/api/v2/piston/runtimes` végpontokra megy — ezeket a gateway **proxyként** továbbítja a Piston natív `/api/v2/execute` és `/api/v2/runtimes` címére.
 
-**API kulcs:** a Codia axios hívásai jelenleg **nem** küldenek `Authorization` fejlécet. Választási lehetőségek:
+**API kulcs:** a gateway `SANDBOX_API_KEY` beállításakor a Codiában add meg ugyanazt **Bearer** tokenként:
+
+```env
+PISTON_API_URL=https://sandbox.example.com/api/v2/piston
+PISTON_API_KEY=ugyanaz-mint-a-SANDBOX_API_KEY
+```
 
 1. **Melegített hálózat:** a gateway csak VPN / belső IP felől érhető el, és `.env`-ben hagyd üresen a `SANDBOX_API_KEY`-t (a gateway figyelmeztetést ír; **ne** tedd ki így a nyilvános internetre).
-2. **Codia patch:** egészítsd ki a `pistonRunner.ts` axios hívásokat `Authorization: Bearer <kulcs>` fejléccel, ha a kulcsot használod.
+2. **C++ verzió:** ha a Codiából C++-t Pistonon futtatnád, állítsd a `PISTON_CPP_VERSION` értékét (saját Pistonon gyakran `*`).
 
 Új integrációkhoz egyszerűbb lehet a gateway saját végpontja: `POST /v1/run` (lásd `gateway/src/piston.ts`).
 
