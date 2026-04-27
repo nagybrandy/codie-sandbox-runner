@@ -56,6 +56,20 @@ curl -sS http://127.0.0.1:8080/v1/run \
 
 ## Codia összekötés
 
+### Mi használja ma a Piston-t a Codiában?
+
+A `codeRunner` + `pistonRunner` alapján **élesben** ezek mennek a `PISTON_API_URL`-re (ha be van állítva):
+
+| Funkció | Codia futtatás | Piston / sandbox |
+|--------|----------------|------------------|
+| **C#** (`executeCode`, csharp/cs) | Alapból **Piston** (`USE_PISTON_FOR_CSHARP` nem `false`) | Igen — `execute` + `Program.cs` |
+| **PHP** többfájl | Elsődlegesen **PHP WASM**; ha az nem indul (pl. `fs-ext` hiba), **fallback Piston** több fájllal | Igen — `execute` + fájllista |
+| **Python** | **Pyodide** (WASM), nem a Piston API | A sandbox telepíthet Python-t, de a Codia **nem** irányítja oda a diák Python futtatást |
+| **JavaScript** | **`new Function`** a szerveren, nem Piston | Ugyanígy: sandbox tud JS-t, a Codia IDE **nem** küldi Pistonra |
+| **C++** | A `pistonRunner`-ben van alias, de az `executeCode` **nem** ad át cpp nyelvet Pistonnak | Csak akkor releváns, ha később bővíted a futtatót |
+
+**Összegzés:** a VPS sandbox **teljes mértékben kiegészíti** a Codiát a **C#** és a **PHP (WASM fallback)** Piston-útvonalaira ugyanazzal az HTTP szerződéssel (`/api/v2/piston/execute`, opcionálisan `PISTON_API_KEY`). A **Python/JS tanulói futtatás** továbbra is a Codia saját (Pyodide / `new Function`) logikája — ez nem a sandbox „hiánya”, hanem szándékos architektúra; ha mindent Pistonra akarsz, az külön fejlesztés a `codeRunner`-ben.
+
 A Codia `pistonRunner` így építi az URL-t: `PISTON_API_URL` + `/execute` illetve + `/runtimes`. Az EMKC-nál a bázis: `https://emkc.org/api/v2/piston`.
 
 Állítsd a **gateway nyilvános** címére ugyanezt az útvonal-prefixet (a gateway továbbít a konténeren belüli Piston felé):
