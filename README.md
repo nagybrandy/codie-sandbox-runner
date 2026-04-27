@@ -64,11 +64,11 @@ A `codeRunner` + `pistonRunner` alapján **élesben** ezek mennek a `PISTON_API_
 |--------|----------------|------------------|
 | **C#** (`executeCode`, csharp/cs) | Alapból **Piston** (`USE_PISTON_FOR_CSHARP` nem `false`) | Igen — `execute` + `Program.cs` |
 | **PHP** többfájl | Elsődlegesen **PHP WASM**; ha az nem indul (pl. `fs-ext` hiba), **fallback Piston** több fájllal | Igen — `execute` + fájllista |
-| **Python** | **Pyodide** (WASM), nem a Piston API | A sandbox telepíthet Python-t, de a Codia **nem** irányítja oda a diák Python futtatást |
-| **JavaScript** | **`new Function`** a szerveren, nem Piston | Ugyanígy: sandbox tud JS-t, a Codia IDE **nem** küldi Pistonra |
-| **C++** | A `pistonRunner`-ben van alias, de az `executeCode` **nem** ad át cpp nyelvet Pistonnak | Csak akkor releváns, ha később bővíted a futtatót |
+| **Python** | Alapból **Pyodide** (WASM) | `CODIE_FORCE_PISTON_SANDBOX=1` esetén **csak Piston** |
+| **JavaScript** | Alapból **`new Function`** | Ugyanígy **csak Piston** erős sandbox módban |
+| **C++** | Alapból nincs szerver `executeCode` út | Erős sandbox módban **Piston** (`cpp` / `c++`) |
 
-**Összegzés:** a VPS sandbox **teljes mértékben kiegészíti** a Codiát a **C#** és a **PHP (WASM fallback)** Piston-útvonalaira ugyanazzal az HTTP szerződéssel (`/api/v2/piston/execute`, opcionálisan `PISTON_API_KEY`). A **Python/JS tanulói futtatás** továbbra is a Codia saját (Pyodide / `new Function`) logikája — ez nem a sandbox „hiánya”, hanem szándékos architektúra; ha mindent Pistonra akarsz, az külön fejlesztés a `codeRunner`-ben.
+**Összegzés:** a VPS sandbox ugyanazzal az HTTP szerződéssel (`/api/v2/piston/execute`, opcionálisan `PISTON_API_KEY`) kiszolgálja a Codia alap Piston-útvonalait (**C#**, **PHP** fallback). **Erős sandbox:** `CODIE_FORCE_PISTON_SANDBOX=1` + `PISTON_API_URL` (+ ajánlott `PISTON_API_KEY`) mellett a Python / JS / C# / C++ szerver futtatás és a PHP **kizárólag** Pistonban fut (nincs `new Function`, nincs Pyodide/PHP WASM a szerveren).
 
 A Codia `pistonRunner` így építi az URL-t: `PISTON_API_URL` + `/execute` illetve + `/runtimes`. Az EMKC-nál a bázis: `https://emkc.org/api/v2/piston`.
 
