@@ -1,0 +1,90 @@
+# Codie sandbox runner (Piston + API gateway)
+
+Önálló, VPS-re tehető **kódfuttató sandbox**: a [Piston](https://github.com/engineer-man/piston) motor futtatja a nem megbízható kódot izolált környezetben. Ezen a repón egy **vékony HTTP gateway** van API-kulccsal, ami a Codia (vagy bármilyen kliens) felé egyszerűsített választ ad.
+
+**Támogatott nyelvek** (alapértelmezett aliasok): Python, JavaScript, C#, C++, PHP. További Piston-csomagok telepíthetők ugyanígy.
+
+## Követelmények a VPS-en
+
+- Linux (amd64), Docker + Docker Compose plugin
+- Piston hivatalos elvárásai: **privileged** konténer, cgroup beállítások — részletek: [engineer-man/piston](https://github.com/engineer-man/piston)
+- Legalább **2 GB RAM** ajánlott a fordítók + futtatók miatt
+
+## Gyors indítás
+
+1. Másold a `.env.example` fájlt `.env` néven, és állíts be erős, véletlenszerű `SANDBOX_API_KEY` értéket.
+
+2. Indítsd a stack-et:
+
+```bash
+docker compose up -d --build
+```
+
+3. **Telepítsd a futtatókat** a Piston konténerben (egyszer, vagy amikor új nyelvet adsz hozzá):
+
+```bash
+chmod +x scripts/install-runtimes.sh
+./scripts/install-runtimes.sh
+```
+
+4. Teszt:
+
+```bash
+curl -sS http://127.0.0.1:8080/health
+curl -sS http://127.0.0.1:8080/v1/runtimes -H "Authorization: Bearer YOUR_KEY" | head
+
+curl -sS http://127.0.0.1:8080/v1/run \
+  -H "Authorization: Bearer YOUR_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"language":"python","code":"print(40+2)"}'
+```
+
+## Környezeti változók
+
+| Változó | Kötelező | Leírás |
+|--------|----------|--------|
+| `SANDBOX_API_KEY` | igen | Minden `/v1/*` híváshoz `Authorization: Bearer …` vagy `X-Sandbox-Key` |
+| `PISTON_URL` | nem | Belső Piston API, alapértelmezés: `http://piston:2000` |
+| `PORT` | nem | Gateway port konténerben, alapértelmezés: `8080` |
+| `RUN_TIMEOUT_MS` | nem | Piston `run_timeout`, alapértelmezés: `10000` |
+| `COMPILE_TIMEOUT_MS` | nem | Piston `compile_timeout`, alapértelmezés: `10000` |
+
+## Publikálás a világ felé
+
+- Csak a **8080**-as (vagy reverse proxy mögött a HTTPS) gateway-t tedd ki; a **2000**-es Piston portot ne expose-old közvetlenül.
+- Használj Nginx / Caddy-t TLS-sel, és opcionálisan IP-szűrést vagy VPN-t.
+
+## Codia összekötés
+
+A Codia `pistonRunner` így építi az URL-t: `PISTON_API_URL` + `/execute` illetve + `/runtimes`. Az EMKC-nál a bázis: `https://emkc.org/api/v2/piston`.
+
+Állítsd a **gateway nyilvános** címére ugyanezt az útvonal-prefixet (a gateway továbbít a konténeren belüli Piston felé):
+
+```env
+PISTON_API_URL=https://sandbox.example.com/api/v2/piston
+```
+
+A kérés így a `POST …/api/v2/piston/execute` és `GET …/api/v2/piston/runtimes` végpontokra megy — ezeket a gateway **proxyként** továbbítja a Piston natív `/api/v2/execute` és `/api/v2/runtimes` címére.
+
+**API kulcs:** a Codia axios hívásai jelenleg **nem** küldenek `Authorization` fejlécet. Választási lehetőségek:
+
+1. **Melegített hálózat:** a gateway csak VPN / belső IP felől érhető el, és `.env`-ben hagyd üresen a `SANDBOX_API_KEY`-t (a gateway figyelmeztetést ír; **ne** tedd ki így a nyilvános internetre).
+2. **Codia patch:** egészítsd ki a `pistonRunner.ts` axios hívásokat `Authorization: Bearer <kulcs>` fejléccel, ha a kulcsot használod.
+
+Új integrációkhoz egyszerűbb lehet a gateway saját végpontja: `POST /v1/run` (lásd `gateway/src/piston.ts`).
+
+## GitHub új repo
+
+```bash
+cd codie-sandbox-runner
+git init
+git add .
+git commit -m "Initial sandbox runner (Piston + gateway)"
+gh repo create codie-sandbox-runner --private --source=. --push
+```
+
+(`gh` nélkül: hozz létre üres repót a GitHubon, majd `git remote add origin …` és `git push -u origin main`.)
+
+## Licenc
+
+A gateway kód MIT. A Piston a saját licencével fut.

@@ -1,0 +1,31 @@
+# Piston sandbox + vékony API gateway (API kulcs)
+# Dokumentáció: https://github.com/engineer-man/piston
+
+services:
+  piston:
+    image: ghcr.io/engineer-man/piston
+    container_name: codie_piston
+    restart: unless-stopped
+    privileged: true
+    volumes:
+      - ./data/piston/packages:/piston/packages
+    tmpfs:
+      - /tmp:exec
+    # Ne expose-old közvetlenül produkcióban; csak a gateway hívja.
+    expose:
+      - "2000"
+
+  gateway:
+    build: ./gateway
+    container_name: codie_sandbox_gateway
+    restart: unless-stopped
+    ports:
+      - "${SANDBOX_HOST_PORT:-8080}:8080"
+    environment:
+      SANDBOX_API_KEY: ${SANDBOX_API_KEY:?set SANDBOX_API_KEY in .env}
+      PISTON_URL: http://piston:2000
+      PORT: "8080"
+      RUN_TIMEOUT_MS: ${RUN_TIMEOUT_MS:-10000}
+      COMPILE_TIMEOUT_MS: ${COMPILE_TIMEOUT_MS:-10000}
+    depends_on:
+      - piston
